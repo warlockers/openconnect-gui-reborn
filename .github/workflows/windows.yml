@@ -1,0 +1,34 @@
+name: Windows x64 build
+on:
+   workflow_dispatch:
+jobs:
+  build:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.3'
+          arch: win64_msvc2022_64
+          cache: true
+      - run: choco install openssl --no-progress -y
+        shell: pwsh
+      - name: Configure
+        shell: pwsh
+        run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -DOPENSSL_ROOT_DIR="C:/Program Files/OpenSSL-Win64"
+      - name: Build
+        run: cmake --build build --config Release --parallel
+      - name: RFC6238 smoke test
+        shell: pwsh
+        run: .\build\Release\ocgui-extension.exe selftest
+      - name: Stage portable package
+        shell: pwsh
+        run: |
+          mkdir dist
+          Copy-Item build/Release/ocgui-extension.exe dist/
+          windeployqt --release --no-translations dist/ocgui-extension.exe
+          Copy-Item "C:/Program Files/OpenSSL-Win64/bin/libcrypto-3-x64.dll" dist/ -ErrorAction Stop
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ocgui-extension-windows-x64
+          path: dist/
